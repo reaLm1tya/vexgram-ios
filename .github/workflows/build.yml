@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-14
 
     steps:
       - uses: actions/checkout@v2
@@ -19,7 +19,11 @@ jobs:
       - name: Set active Xcode path
         run: |
           XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          if [ -d "/Applications/Xcode_$XCODE_VERSION.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          else
+            echo "Xcode $XCODE_VERSION not found, using default"
+          fi
 
       - name: Create canonical source directory
         run: |
@@ -72,6 +76,20 @@ jobs:
             cp -R "$f" build/DSYMs/
           done
           zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
+
+      - name: Copy artifacts to workspace
+        run: |
+          mkdir -p $GITHUB_WORKSPACE/build/artifacts
+          cp /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa $GITHUB_WORKSPACE/build/artifacts/
+          cp /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip $GITHUB_WORKSPACE/build/artifacts/
+
+      - name: Upload IPA and DSYM as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Swiftgram-build-${{ env.BUILD_NUMBER }}
+          path: |
+            build/artifacts/Telegram.ipa
+            build/artifacts/Telegram.DSYMs.zip
 
       - name: Create Release
         id: create_release
